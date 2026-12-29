@@ -239,7 +239,7 @@ async function openWorkspace(folder: string): Promise<Result<WorkspaceService>> 
       root,
       (event) => {
         send(IpcChannel.WorkspaceChanged, event);
-        language.workspaceChanged();
+        language.workspaceChanged(event);
       },
       { onError: (error) => log(`Stopped watching ${root}: ${error.message}`) }
     );
