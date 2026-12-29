@@ -11,7 +11,7 @@ npm 11.16.0, TypeScript 7.0.2.
 | HEAD at start | `4c98e4d` on `phase-6-intelligence-origin-ci`, working tree clean |
 | Branches | `phase-3-chaos-cli`, `phase-4-ide-foundation`, `phase-5-release-readiness`, `phase-6-intelligence-origin-ci`; no `main` |
 | Remotes | none; nothing has ever been pushed |
-| Identity | `chaosbrewing <johnpoyy028@gmail.com>`; `gh` signed in as `chaosbrewing` |
+| Identity | `chaosbrewing <email address redacted>`; `gh` signed in as `chaosbrewing` |
 | Line endings | `core.autocrlf=true` (system); index is LF |
 | Phase 7 branch | `phase-7-origin-connectivity` created from `4c98e4d` |
 
@@ -52,7 +52,7 @@ in `terminate()`). The result after the fix is in [phase-7-report.md](phase-7-re
 
 ## ORIGIN capabilities (Step 1, "identify actual ORIGIN API capabilities")
 
-Verified against the ORIGIN source checkout `C:\Users\User\ORIGIN` (branch
+Verified against the ORIGIN source checkout `<local checkout>\ORIGIN` (branch
 `docs/handoff-2026-10-20`, clean; GitHub `chaosbrewing/ORIGIN` pushed 2026-10-23) and by
 unauthenticated probes of public hosts. Full table in
 [integration/README.md](../integration/README.md), "What was verified".

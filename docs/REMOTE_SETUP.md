@@ -10,7 +10,7 @@ once that is given. Nothing in this document was executed.
 |---|---|
 | Remotes | none (`git remote -v` prints nothing) |
 | Branches | `phase-3-chaos-cli`, `phase-4-ide-foundation`, `phase-5-release-readiness`, `phase-6-intelligence-origin-ci`, `phase-7-origin-connectivity` (each phase builds on the previous; there is no `main`) |
-| Git identity | `chaosbrewing <johnpoyy028@gmail.com>` |
+| Git identity | `chaosbrewing <email address redacted>` |
 | `core.autocrlf` | `true` (system). Files are LF in the index; Git normalizes on commit |
 | `init.defaultBranch` | `master` (system). The plan uses `main`, matching the sibling repositories |
 | `gh` | signed in as `chaosbrewing` (https) |

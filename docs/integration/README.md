@@ -24,7 +24,7 @@ Editing never depends on any of it.
 
 ## What was verified about ORIGIN (2026-10-24)
 
-Checked against the ORIGIN source (`C:\Users\User\ORIGIN`, branch `docs/handoff-2026-10-20`,
+Checked against the ORIGIN source (`<local checkout>\ORIGIN`, branch `docs/handoff-2026-10-20`,
 clean, same as GitHub `chaosbrewing/ORIGIN`) and by probing public hosts without credentials.
 
 | Question | Finding | Evidence |
