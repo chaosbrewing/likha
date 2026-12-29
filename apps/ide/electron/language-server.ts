@@ -8,6 +8,8 @@
  * workspace-relative paths and receives plain data.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { stat } from "node:fs/promises";
+import path from "node:path";
 import {
   LANGUAGE_LIMITS,
   ok,
@@ -25,7 +27,8 @@ import {
   type Result,
   type SignatureHelpInfo,
   type TextChange,
-  type TextPosition
+  type TextPosition,
+  type WorkspaceChangeEvent
 } from "@studio/contracts";
 import { parseRelativePath, type SourceFileListing } from "@studio/workspace";
 import { LspConnection, LspRequestError } from "./lsp-connection.js";
@@ -182,6 +185,7 @@ export class LanguageServerManager {
     });
     const session: Session = { root, child, connection, generation };
     this.session = session;
+    this.knownFiles = new Set();
     // A pipe error (the server died mid-write, or a write after it closed) must never take the app down.
     child.stdin.on("error", (error) => this.deps.log(`Language server input error: ${error.message}`));
     child.stdout.on("error", (error) => this.deps.log(`Language server output error: ${error.message}`));
@@ -307,8 +311,56 @@ export class LanguageServerManager {
   }
 
   /** Files changed on disk (saved by the interface or by another program): re-check the project soon. */
-  workspaceChanged(): void {
-    if (this.ready()) this.scheduleProjectCheck(this.projectCheckDelayMs);
+  /**
+   * Tells the server which files changed on disk, then schedules a project
+   * check. The server learns about disk changes to files that are not open
+   * only from this notification (it does not reliably see them itself), so
+   * without it the Problems list can go on reporting a file's old contents.
+   */
+  workspaceChanged(event?: WorkspaceChangeEvent): void {
+    const session = this.ready();
+    if (!session) return;
+    void this.notifyWatchedFiles(session, event).catch((error) => {
+      this.deps.log(`Language server file-change notification failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    this.scheduleProjectCheck(this.projectCheckDelayMs);
+  }
+
+  /** Source files seen by the last project listing; tells new files from changed ones. */
+  private knownFiles = new Set<RelativePath>();
+
+  private async notifyWatchedFiles(session: Session, event: WorkspaceChangeEvent | undefined): Promise<void> {
+    const listing = await this.deps.listSourceFiles(session.root, LANGUAGE_LIMITS.maxProjectFiles);
+    if (this.session !== session) return;
+    const current = new Set<RelativePath>(listing.files);
+    const known = this.knownFiles;
+    this.knownFiles = current;
+    const changes: { uri: string; type: 1 | 2 | 3 }[] = [];
+    const add = (rel: RelativePath, type: 1 | 2 | 3) => changes.push({ uri: pathToUri(session.root, rel), type });
+    if (!event || event.overflow) {
+      // The watcher could not say what changed: compare the listings instead.
+      for (const file of current) add(file, known.has(file) ? 2 : 1);
+      for (const file of known) if (!current.has(file)) add(file, 3);
+    } else {
+      for (const rel of event.paths) {
+        let kind: "file" | "directory" | null;
+        try {
+          const info = await stat(path.join(session.root, ...rel.split("/")));
+          kind = info.isDirectory() ? "directory" : "file";
+        } catch {
+          kind = null;
+        }
+        if (kind === "directory") continue; // Its files are reported on their own, or by the next listing.
+        if (kind === "file") add(rel, known.has(rel) ? 2 : 1);
+        else {
+          // Gone: the file itself, or a folder that took known files with it.
+          for (const file of known) if (file === rel || file.startsWith(`${rel}/`)) add(file, 3);
+          if (!known.has(rel) && !changes.some((c) => c.uri === pathToUri(session.root, rel))) add(rel, 3);
+        }
+      }
+    }
+    if (changes.length === 0 || this.session !== session) return;
+    session.connection.notify("workspace/didChangeWatchedFiles", { changes });
   }
 
   /* ---------- queries ---------- */
@@ -417,6 +469,7 @@ export class LanguageServerManager {
     if (!session) return;
     const run = ++this.projectCheckRun;
     const listing = await this.deps.listSourceFiles(session.root, LANGUAGE_LIMITS.maxProjectFiles);
+    if (this.session === session) this.knownFiles = new Set(listing.files);
     const problems: FileProblem[] = [];
     let checked = 0;
     for (const file of listing.files) {

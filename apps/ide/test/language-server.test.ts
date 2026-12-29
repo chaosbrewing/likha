@@ -4,7 +4,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, rmSync as removeFile, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { LanguageServerStatus, ProjectProblemsEvent } from "@studio/contracts";
@@ -138,7 +138,7 @@ test("the language server answers project-wide questions and stops cleanly", { t
   // A save (or any disk change) schedules another check.
   write("src/other.ts", 'import { answer } from "./util.js";\nconst s: number = answer;\nconsole.log(s);\n');
   const second = nextProblems();
-  manager.workspaceChanged();
+  manager.workspaceChanged({ paths: ["src/other.ts"], overflow: false });
   const recheck = await second;
   assert.equal(recheck.problems.filter((p) => p.path === "src/other.ts").length, 0, "the fixed file has no problems on the next check");
   assert.ok(problems.length >= 2);
@@ -152,6 +152,64 @@ test("the language server answers project-wide questions and stops cleanly", { t
   assert.ok(child.exitCode !== null || child.signalCode !== null, "the server process has ended");
   assert.deepEqual(await manager.hover("src/index.ts", { line: 0, character: 0 }), { ok: true, value: null });
   assert.ok(logs.some((line) => /language server .* started/.test(line)));
+});
+
+test("files changed, created or deleted on disk reach the server even when they are not open", { timeout: 90_000, skip: binary === null && "no native TypeScript for this platform" }, async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "origin-language-server-watch-"));
+  const put = (relative: string, content: string) => {
+    const target = path.join(dir, ...relative.split("/"));
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  };
+  try {
+    put("package.json", JSON.stringify({ name: "lsp-watch", type: "module" }));
+    put("tsconfig.json", JSON.stringify({ compilerOptions: { target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", strict: true, skipLibCheck: true }, include: ["src"] }));
+    put("src/util.ts", "export const answer: number = 42;\n");
+    put("src/user.ts", 'import { answer } from "./util.js";\nconst s: string = answer;\nconsole.log(s);\n');
+
+    const { manager, nextProblems } = createManager();
+    const first = nextProblems();
+    await manager.start(dir);
+    await first;
+
+    // Waits for a project check that satisfies `done`, after `act` told the host about the change.
+    const afterChange = async (event: { paths: string[]; overflow: boolean }, done: (problems: ProjectProblemsEvent["problems"]) => boolean) => {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const next = nextProblems();
+        manager.workspaceChanged(event);
+        const result = await next;
+        if (done(result.problems)) return result.problems;
+      }
+      assert.fail("the expected project problems never appeared");
+    };
+    const forFile = (problems: ProjectProblemsEvent["problems"], file: string) => problems.filter((p) => p.path === file);
+
+    // 1. A closed file is edited: its old error goes away.
+    put("src/user.ts", 'import { answer } from "./util.js";\nconst s: number = answer;\nconsole.log(s);\n');
+    await afterChange({ paths: ["src/user.ts"], overflow: false }, (p) => forFile(p, "src/user.ts").length === 0);
+
+    // 2. A new file with an error appears.
+    put("src/added.ts", "const n: number = 'text';\n");
+    const added = await afterChange({ paths: ["src/added.ts"], overflow: false }, (p) => forFile(p, "src/added.ts").length > 0);
+    assert.equal(forFile(added, "src/added.ts")[0]?.code, "2322");
+
+    // 3. A file other files import is deleted: the importer now has an error.
+    removeFile(path.join(dir, "src", "util.ts"));
+    const broken = await afterChange({ paths: ["src/util.ts"], overflow: false }, (p) => forFile(p, "src/user.ts").some((d) => d.code === "2307"));
+    assert.ok(forFile(broken, "src/user.ts").some((d) => d.code === "2307"), "the importer reports the missing module");
+
+    // 4. It comes back, reported only as an overflow ("something changed"): the error clears.
+    put("src/util.ts", "export const answer: number = 42;\n");
+    await afterChange({ paths: [], overflow: true }, (p) => forFile(p, "src/user.ts").length === 0);
+
+    // 5. A file is deleted: its own problems disappear.
+    removeFile(path.join(dir, "src", "added.ts"));
+    await afterChange({ paths: ["src/added.ts"], overflow: false }, (p) => forFile(p, "src/added.ts").length === 0);
+
+    await manager.stop("test over");
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 });
 
 test("terminate ends the server at once and a second start replaces the first", { timeout: 60_000, skip: binary === null && "no native TypeScript for this platform" }, async () => {
