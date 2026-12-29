@@ -9,7 +9,7 @@ needs the owner's approval (see "Finalization" and the stop point). Every claim 
 a recorded run. Implementation and **local verification** are complete; **deployed verification**
 has not happened.
 
-Repositories: ORIGIN `C:\Users\User\ORIGIN`, branch `desktop/api-key-read-access` (from
+Repositories: ORIGIN `<local checkout>\ORIGIN`, branch `desktop/api-key-read-access` (from
 `origin/main` `0e99e11`): commit `45698cf` plus the finalization commit; Origin Studio branch
 `phase-8-live-connectivity`: commit `3b627b2` plus the finalization commit. After the owner
 approved on 2026-10-25, the ORIGIN branch was pushed and opened as
