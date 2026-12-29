@@ -47,7 +47,7 @@ publish. Until then a shipped build is configured with `mock` or `none`.
 | Piece | Real or mock | Notes |
 |---|---|---|
 | Connection lifecycle (`OriginConnection`) | Real code, tested | connect / disconnect / restore / refresh; states `disconnected`, `connecting`, `connected`, `unauthorized` (invalid, expired, revoked, forbidden), `unavailable` |
-| Credential storage (`origin-vault.ts`) | Real | Electron `safeStorage` (DPAPI) in `%AppData%\LIKHA\origin-credential.bin`; nothing stored without OS encryption |
+| Credential storage (`origin-vault.ts`) | Real | Electron `safeStorage` (DPAPI) in `%AppData%\Origin Studio\origin-credential.bin`; nothing stored without OS encryption |
 | Link file reading (`.origin/project.json`) | Real | Through `WorkspaceService` path confinement; validated; never written |
 | ORIGIN Core transport `mock` | **Mock** | `MockOriginTransport` fixtures (below) |
 | ORIGIN Core transport `http` | Real client, **verified live locally** (Phase 8) | Targets ORIGIN's `auth.me` and `projects.get` with a bearer key; unit-tested against an in-process fake and run against a local ORIGIN development server carrying the desktop-access change; keeps tRPC's error reason on 401/403/404; an ORIGIN without that change answers "null user", reported as unauthorized |
@@ -80,7 +80,7 @@ Rules the code enforces (and the tests check):
 
 ## Configuration
 
-`%AppData%\LIKHA\origin.json` (feature `origin-core` must be on, see the README):
+`%AppData%\Origin Studio\origin.json` (feature `origin-core` must be on, see the README):
 
 ```json
 { "transport": "mock" }
